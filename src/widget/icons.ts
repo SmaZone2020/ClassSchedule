@@ -3,6 +3,7 @@ export { default as ArrowRight } from "@gravity-ui/icons/ArrowRight";
 export { default as ArrowsExpandVertical } from "@gravity-ui/icons/ArrowsExpandVertical";
 export { default as Calendar } from "@gravity-ui/icons/Calendar";
 export { default as Check } from "@gravity-ui/icons/Check";
+export { default as Cloud } from "@gravity-ui/icons/Cloud";
 export { default as Pencil } from "@gravity-ui/icons/Pencil";
 export { default as Plus } from "@gravity-ui/icons/Plus";
 export { default as TrashBin } from "@gravity-ui/icons/TrashBin";

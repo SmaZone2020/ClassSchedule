@@ -246,6 +246,17 @@
   width: 100%;
 }
 
+/* Weather page opened from the header cloud button: fill the panel. */
+.weather-page {
+  justify-content: flex-start;
+  padding-top: 6px;
+}
+
+.weather-page .weather-card {
+  justify-content: flex-start;
+  gap: 12px;
+}
+
 .weather-head {
   display: flex;
   align-items: center;

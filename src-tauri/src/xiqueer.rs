@@ -1229,7 +1229,6 @@ pub fn clear_session(app: &AppHandle) {
         *guard = None;
     };
 }
-
 pub async fn login_with(
     app: &AppHandle,
     school_code: &str,

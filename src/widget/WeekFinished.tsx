@@ -7,6 +7,8 @@ interface WeekFinishedProps {
   now: Date;
   word: DailyWord | null;
   wordLoading: boolean;
+  /** The header cloud button opened the weather page; hide the calendar button. */
+  hideReveal: boolean;
   onNextWord: () => void;
   onReveal: () => void;
 }
@@ -21,6 +23,7 @@ export default function WeekFinished({
   now,
   word,
   wordLoading,
+  hideReveal,
   onNextWord,
   onReveal
 }: WeekFinishedProps) {
@@ -47,14 +50,16 @@ export default function WeekFinished({
           ) : null}
         </button>
 
-        <button
-          className="week-nav week-nav-lg"
-          onClick={onReveal}
-          aria-label="显示课程"
-          title="显示课程"
-        >
-          <Calendar width={17} height={17} />
-        </button>
+        {hideReveal ? null : (
+          <button
+            className="week-nav week-nav-lg"
+            onClick={onReveal}
+            aria-label="显示课程"
+            title="显示课程"
+          >
+            <Calendar width={17} height={17} />
+          </button>
+        )}
       </div>
     </div>
   );

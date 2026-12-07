@@ -5,6 +5,7 @@ import DayColumn, { type Slot, type MenuTarget } from "./DayColumn";
 import type { SessionRef } from "../scheduleEdit";
 import type { WeatherInfo } from "./weatherInfo";
 import type { DailyWord } from "./useDailyWord";
+import WeatherCard from "./WeatherCard";
 import WeekFinished from "./WeekFinished";
 
 interface TimetableProps {
@@ -25,6 +26,8 @@ interface TimetableProps {
   /** One-off look at a week whose classes have all ended. */
   revealFinished: boolean;
   onRevealFinished: () => void;
+  /** The header cloud button swapped the grid for the weather page. */
+  weatherOpen: boolean;
   weather: WeatherInfo | null;
   word: DailyWord | null;
   wordLoading: boolean;
@@ -61,6 +64,7 @@ export default function Timetable({
   dragRef,
   revealFinished,
   onRevealFinished,
+  weatherOpen,
   weather,
   word,
   wordLoading,
@@ -74,6 +78,14 @@ export default function Timetable({
   onCreateAt,
   onContextMenu
 }: TimetableProps) {
+  if (weatherOpen) {
+    return (
+      <div className="week-break weather-page" key="weather">
+        <WeatherCard weather={weather} now={now} />
+      </div>
+    );
+  }
+
   if (model.finished && !revealFinished) {
     return (
       <WeekFinished
@@ -82,6 +94,7 @@ export default function Timetable({
         now={now}
         word={word}
         wordLoading={wordLoading}
+        hideReveal={weatherOpen}
         onNextWord={onNextWord}
         onReveal={onRevealFinished}
       />

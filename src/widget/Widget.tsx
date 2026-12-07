@@ -37,6 +37,8 @@ export default function Widget() {
   const [viewDate, setViewDate] = useState<string | null>(null);
   const [direction, setDirection] = useState<1 | -1>(1);
   const [editing, setEditing] = useState(false);
+  // The cloud button swaps the grid for a weather page.
+  const [weatherOpen, setWeatherOpen] = useState(false);
   const [detail, setDetail] = useState<
     { session: Parameters<typeof detailAnchor>[1]; weekday: string; date: string; anchor: DetailAnchor } | null
   >(null);
@@ -100,7 +102,10 @@ export default function Widget() {
   // courses can be moved or added after the last class of the week.
   const finishedNotice = Boolean(model?.finished) && !revealFinished && !editing;
   const empty =
-    !model || (!editing && (finishedNotice || !model.week || !weekHasSessions(model.week)));
+    !model ||
+    (!weatherOpen &&
+      !editing &&
+      (finishedNotice || !model.week || !weekHasSessions(model.week)));
   const displayColumns = empty ? 1 : (model?.columns ?? 7);
 
   useEffect(() => {
@@ -147,8 +152,15 @@ export default function Widget() {
     }
     snapshot.current = schedule;
     setEditing(true);
+    setWeatherOpen(false);
     setMenu(null);
     editor.closeEditor();
+    setDetail(null);
+  };
+
+  const toggleWeather = () => {
+    setWeatherOpen((value) => !value);
+    setMenu(null);
     setDetail(null);
   };
 
@@ -361,9 +373,11 @@ export default function Widget() {
           canInteract={canInteract}
           canSwitchWeek={canSwitchWeek}
           editing={editing}
+          weatherOpen={weatherOpen}
           onPrev={() => (model.singleDay ? goDay(-1) : goWeek(-1))}
           onNext={() => (model.singleDay ? goDay(1) : goWeek(1))}
           onToggleEdit={toggleEditing}
+          onToggleWeather={toggleWeather}
         />
       )}
 
@@ -384,6 +398,7 @@ export default function Widget() {
         dragRef={editor.dragRef}
         revealFinished={revealFinished || editing}
         onRevealFinished={() => setRevealFinished(true)}
+        weatherOpen={weatherOpen}
         weather={weather}
         word={word}
         wordLoading={wordLoading}

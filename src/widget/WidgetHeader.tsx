@@ -1,7 +1,7 @@
 import type { Settings } from "../types";
 import type { WeekModel } from "./useWeekModel";
 import { dateRangeLabel } from "../scheduleUtils";
-import { ArrowLeft, ArrowRight, Check, Pencil } from "./icons";
+import { ArrowLeft, ArrowRight, Check, Cloud, Pencil, Xmark } from "./icons";
 
 interface WidgetHeaderProps {
   settings: Settings;
@@ -10,9 +10,11 @@ interface WidgetHeaderProps {
   canInteract: boolean;
   canSwitchWeek: boolean;
   editing: boolean;
+  weatherOpen: boolean;
   onPrev: () => void;
   onNext: () => void;
   onToggleEdit: () => void;
+  onToggleWeather: () => void;
 }
 
 export default function WidgetHeader({
@@ -22,9 +24,11 @@ export default function WidgetHeader({
   canInteract,
   canSwitchWeek,
   editing,
+  weatherOpen,
   onPrev,
   onNext,
-  onToggleEdit
+  onToggleEdit,
+  onToggleWeather
 }: WidgetHeaderProps) {
   const singleView = model.singleDay;
   const title = singleView
@@ -66,14 +70,26 @@ export default function WidgetHeader({
       {settings.panel.showHeader && range && <span className="header-range">{range}</span>}
 
       {canInteract && (
-        <button
-          className={`edit-toggle${editing ? " active" : ""}`}
-          onClick={onToggleEdit}
-          aria-label={editing ? "退出编辑" : "编辑课表"}
-          title={editing ? "退出编辑" : "编辑课表"}
-        >
-          {editing ? <Check width={13} height={13} /> : <Pencil width={13} height={13} />}
-        </button>
+        <>
+          <button
+            className={`edit-toggle${editing ? " active" : ""}`}
+            onClick={onToggleEdit}
+            aria-label={editing ? "退出编辑" : "编辑课表"}
+            title={editing ? "退出编辑" : "编辑课表"}
+          >
+            {editing ? <Check width={13} height={13} /> : <Pencil width={13} height={13} />}
+          </button>
+          {!editing && (
+            <button
+              className={`edit-toggle weather-toggle${weatherOpen ? " active" : ""}`}
+              onClick={onToggleWeather}
+              aria-label={weatherOpen ? "关闭天气" : "查看天气"}
+              title={weatherOpen ? "关闭天气" : "查看天气"}
+            >
+              {weatherOpen ? <Xmark width={13} height={13} /> : <Cloud width={13} height={13} />}
+            </button>
+          )}
+        </>
       )}
     </div>
   );

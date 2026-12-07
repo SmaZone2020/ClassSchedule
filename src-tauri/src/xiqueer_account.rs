@@ -314,6 +314,25 @@ fn parse_day(text: &str) -> Option<i64> {
     Some(era * 146_097 + day_of_era - 719_468)
 }
 
+/// 按保存的账号登录，供重启后恢复学期列表使用。
+pub async fn login_from_account(app: &AppHandle) -> Result<xiqueer::LoginResult, String> {
+    let file = load_file(app).ok_or_else(|| "尚未保存喜鹊儿账号".to_string())?;
+    let password = decrypt_password(&file.password)?;
+    xiqueer::login_with(
+        app,
+        &file.school_code,
+        &file.school_name,
+        &file.account,
+        &password,
+    )
+    .await
+}
+
+#[tauri::command]
+pub async fn xiqueer_restore_session(app: AppHandle) -> Result<xiqueer::LoginResult, String> {
+    login_from_account(&app).await
+}
+
 /// 按保存的账号重新登录并导入最近一个学期，成功后写入课表。
 pub async fn refresh_from_account(app: AppHandle) -> Result<String, String> {
     let file = load_file(&app).ok_or_else(|| "尚未保存喜鹊儿账号".to_string())?;

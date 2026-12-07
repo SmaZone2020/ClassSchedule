@@ -94,6 +94,7 @@ pub fn run() {
             xiqueer_account::xiqueer_set_auto_refresh,
             xiqueer_account::xiqueer_logout,
             xiqueer_account::xiqueer_refresh_now,
+            xiqueer_account::xiqueer_restore_session,
             export::export_schedule_file,
             weather::get_weather,
             daily_word::get_daily_word
