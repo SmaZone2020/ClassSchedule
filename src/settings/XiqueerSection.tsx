@@ -11,7 +11,7 @@ import { Button } from "@/components/motion/button";
 import { Input } from "@/components/motion/input";
 import { Choice } from "./Choice";
 import { ToggleRow } from "./Field";
-
+import { XiqueerAccountCard, type XiqueerAccount } from "./XiqueerAccountCard";
 interface SchoolInfo {
   name: string;
   code: string;
@@ -41,13 +41,10 @@ interface XiqueerSectionProps {
   onImported: () => void;
 }
 
-/**
- * 喜鹊儿登录 → 学期列表 → 导入课表。
- * All controls are beUI parts; this file only arranges them.
- */
 export function XiqueerSection({ onChange, onImported }: XiqueerSectionProps) {
+  const [account, setAccount] = useState<XiqueerAccount | null>(null);
   const [school, setSchool] = useState("");
-  const [account, setAccount] = useState("");
+  const [loginAccount, setLoginAccount] = useState("");
   const [password, setPassword] = useState("");
 
   const [suggestions, setSuggestions] = useState<SchoolInfo[]>([]);
@@ -63,11 +60,21 @@ export function XiqueerSection({ onChange, onImported }: XiqueerSectionProps) {
 
   const searchTimer = useRef<number | null>(null);
 
+  const loadAccount = useCallback(() => {
+    invoke<XiqueerAccount | null>("xiqueer_get_account")
+      .then(setAccount)
+      .catch(() => setAccount(null));
+  }, []);
+
   useEffect(() => {
     invoke<string>("xiqueer_app_version")
       .then(setVersion)
       .catch(() => setVersion(null));
   }, []);
+
+  useEffect(() => {
+    loadAccount();
+  }, [loadAccount]);
 
   const search = useCallback(async (keyword: string) => {
     if (keyword.trim().length < 2) {
@@ -100,7 +107,7 @@ export function XiqueerSection({ onChange, onImported }: XiqueerSectionProps) {
       setError("请先搜索并选择学校");
       return;
     }
-    if (!account.trim()) {
+    if (!loginAccount.trim()) {
       setError("请填写账号");
       return;
     }
@@ -116,7 +123,7 @@ export function XiqueerSection({ onChange, onImported }: XiqueerSectionProps) {
       const result = await invoke<LoginResult>("xiqueer_login", {
         schoolCode: selectedSchool.code,
         schoolName: selectedSchool.name,
-        account,
+        account: loginAccount,
         password
       });
       setSession(result);
@@ -127,6 +134,20 @@ export function XiqueerSection({ onChange, onImported }: XiqueerSectionProps) {
           ? `登录成功，共 ${result.terms.length} 个学期`
           : "登录成功，但没有可选学期"
       );
+
+      const saved = await invoke<XiqueerAccount>("xiqueer_save_account", {
+        account: {
+          schoolCode: selectedSchool.code,
+          schoolName: result.schoolName || selectedSchool.name,
+          account: loginAccount.trim(),
+          password,
+          userName: result.userName,
+          termCode: current?.code ?? "",
+          termName: current?.name ?? ""
+        }
+      });
+      setAccount(saved);
+      setPassword("");
     } catch (err) {
       setSession(null);
       setError(String(err));
@@ -169,6 +190,24 @@ export function XiqueerSection({ onChange, onImported }: XiqueerSectionProps) {
     }
   };
 
+  const onAccountChanged = (next: XiqueerAccount) => {
+    setAccount(next);
+    setMessage("自动刷新周期已更新");
+  };
+
+  const onLoggedOut = () => {
+    setAccount(null);
+    setSession(null);
+    setTerm("");
+    setPassword("");
+    setMessage("已退出喜鹊儿账号");
+  };
+
+  const onRefreshed = () => {
+    loadAccount();
+    onImported();
+  };
+
   const termOptions = (session?.terms ?? []).map((item) => ({
     value: item.code,
     label: item.current ? `${item.name}（当前学期）` : item.name || item.code
@@ -180,6 +219,15 @@ export function XiqueerSection({ onChange, onImported }: XiqueerSectionProps) {
         <CardTitle as="h2">从喜鹊儿导入</CardTitle>
       </CardHeader>
       <CardContent className="flex flex-col gap-4">
+        {account ? (
+          <XiqueerAccountCard
+            account={account}
+            onChanged={onAccountChanged}
+            onLoggedOut={onLoggedOut}
+            onRefreshed={onRefreshed}
+          />
+        ) : null}
+
         <div className="relative flex flex-col gap-2">
           <Input
             label="学校"
@@ -218,16 +266,16 @@ export function XiqueerSection({ onChange, onImported }: XiqueerSectionProps) {
         <div className="grid gap-4 sm:grid-cols-2">
           <Input
             label="账号"
-            value={account}
-            onChange={setAccount}
-            placeholder="学号 / 工号"
+            value={loginAccount}
+            onChange={setLoginAccount}
+            placeholder={account?.account || "学号 / 工号"}
           />
           <Input
             label="密码"
             type="password"
             value={password}
             onChange={setPassword}
-            placeholder="登录密码"
+            placeholder={account ? "已保存，留空则沿用" : "登录密码"}
           />
         </div>
 

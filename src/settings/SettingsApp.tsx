@@ -139,6 +139,7 @@ export default function SettingsApp({ data, reload }: SettingsAppProps) {
               <ScheduleSection
                 schedule={data.schedule}
                 configDir={data.configDir}
+                periods={settings.periods}
                 onChanged={reload}
               />
               <XiqueerSection onChange={patch} onImported={reload} />

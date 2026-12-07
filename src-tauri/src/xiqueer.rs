@@ -1223,6 +1223,41 @@ pub async fn xiqueer_login(
     Ok(result)
 }
 
+pub fn clear_session(app: &AppHandle) {
+    let state = app.state::<XiqueerState>();
+    if let Ok(mut guard) = state.session.lock() {
+        *guard = None;
+    };
+}
+
+pub async fn login_with(
+    app: &AppHandle,
+    school_code: &str,
+    school_name: &str,
+    account: &str,
+    password: &str,
+) -> Result<LoginResult, String> {
+    let state = app.state::<XiqueerState>();
+    xiqueer_login(
+        state,
+        school_code.to_string(),
+        school_name.to_string(),
+        account.to_string(),
+        password.to_string(),
+    )
+    .await
+}
+
+pub async fn import_term(
+    app: &AppHandle,
+    term_code: String,
+    term_name: String,
+    first_monday: Option<String>,
+) -> Result<ImportResult, String> {
+    let state = app.state::<XiqueerState>();
+    xiqueer_import(app.clone(), state, term_code, term_name, first_monday).await
+}
+
 #[tauri::command]
 pub async fn xiqueer_import(
     app: AppHandle,

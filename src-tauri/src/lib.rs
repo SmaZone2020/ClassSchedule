@@ -1,6 +1,7 @@
 mod autostart;
 mod commands;
 mod daily_word;
+mod export;
 mod fonts;
 mod geometry;
 mod models;
@@ -12,6 +13,7 @@ mod wallpaper;
 mod weather;
 mod window_ops;
 mod xiqueer;
+mod xiqueer_account;
 
 use tauri::Manager;
 
@@ -87,6 +89,12 @@ pub fn run() {
             xiqueer::xiqueer_search_schools,
             xiqueer::xiqueer_login,
             xiqueer::xiqueer_import,
+            xiqueer_account::xiqueer_get_account,
+            xiqueer_account::xiqueer_save_account,
+            xiqueer_account::xiqueer_set_auto_refresh,
+            xiqueer_account::xiqueer_logout,
+            xiqueer_account::xiqueer_refresh_now,
+            export::export_schedule_file,
             weather::get_weather,
             daily_word::get_daily_word
         ])        .on_window_event(|window, event| {
@@ -129,6 +137,8 @@ pub fn run() {
             if std::env::var("SCHEDULE_OPEN_SETTINGS").is_ok() {
                 tray::open_settings(&handle);
             }
+
+            xiqueer_account::start_scheduler(handle.clone());
 
             Ok(())
         })

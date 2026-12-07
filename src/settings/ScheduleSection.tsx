@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { save, open } from "@tauri-apps/plugin-dialog";
 import { invoke } from "@tauri-apps/api/core";
-import type { Schedule, ValidationReport } from "../types";
+import type { PeriodTime, Schedule, ValidationReport } from "../types";
 import {
   Card,
   CardAction,
@@ -15,10 +15,11 @@ import { ToggleRow } from "./Field";
 interface ScheduleSectionProps {
   schedule: Schedule | null;
   configDir: string;
+  periods: PeriodTime[];
   onChanged: () => void;
 }
 
-export function ScheduleSection({ schedule, configDir, onChanged }: ScheduleSectionProps) {
+export function ScheduleSection({ schedule, configDir, periods, onChanged }: ScheduleSectionProps) {
   const [report, setReport] = useState<ValidationReport | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -69,6 +70,38 @@ export function ScheduleSection({ schedule, configDir, onChanged }: ScheduleSect
     }
   };
 
+  const exportSchedule = async (format: "json" | "ics") => {
+    if (!schedule) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const semester = schedule.meta?.semester ? `-${schedule.meta.semester}` : "";
+      const path = await save({
+        defaultPath: `课表${semester}.${format}`,
+        filters:
+          format === "json"
+            ? [{ name: "课表 JSON", extensions: ["json"] }]
+            : [{ name: "日历文件 ICS", extensions: ["ics"] }]
+      });
+      if (!path) return;
+      await invoke("export_schedule_file", { path, format, periods });
+      setReport({
+        valid: true,
+        error: null,
+        meta: null,
+        weeks: 0,
+        sessions: 0,
+        warnings: [
+          `${format === "json" ? "JSON" : "ICS"} 已导出到 ${path}`
+        ]
+      });
+    } catch (err) {
+      setError(String(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const clearSchedule = async () => {
     setBusy(true);
     try {
@@ -107,6 +140,20 @@ export function ScheduleSection({ schedule, configDir, onChanged }: ScheduleSect
           </Button>
           <Button variant="secondary" onClick={downloadTemplate} disabled={busy}>
             下载模板
+          </Button>
+          <Button
+            variant="outline"
+            onClick={() => exportSchedule("json")}
+            disabled={busy || !schedule}
+          >
+            导出JSON
+          </Button>
+          <Button
+            variant="outline"
+            onClick={() => exportSchedule("ics")}
+            disabled={busy || !schedule}
+          >
+            导出ICS
           </Button>
           {schedule ? (
             <Button variant="outline" onClick={clearSchedule} disabled={busy}>
