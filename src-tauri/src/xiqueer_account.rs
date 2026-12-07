@@ -18,7 +18,6 @@ use crate::storage;
 use crate::xiqueer;
 
 const KEY_SALT: &str = "class-schedule-widget::xiqueer::v1";
-const KEY_FALLBACK: &str = "class-schedule-widget::fallback-key";
 const AUTO_REFRESH_CHOICES: [u32; 4] = [1, 3, 7, 14];
 
 #[derive(Serialize, Deserialize, Clone, Debug)]
@@ -86,26 +85,29 @@ fn host_identity() -> String {
 fn cipher() -> &'static Aes256Gcm {
     static CIPHER: OnceLock<Aes256Gcm> = OnceLock::new();
     CIPHER.get_or_init(|| {
-        let mut hasher = <sha2::Sha256 as sha2::Digest>::new();
-        sha2::Digest::update(&mut hasher, KEY_SALT.as_bytes());
-        sha2::Digest::update(&mut hasher, host_identity().as_bytes());
-        let key = sha2::Digest::finalize(hasher);
-        let mut bytes = [0u8; 32];
-        bytes.copy_from_slice(&key);
-        Aes256Gcm::new_from_slice(&bytes).unwrap_or_else(|_| {
-            let fallback = <sha2::Sha256 as sha2::Digest>::digest(KEY_FALLBACK.as_bytes());
-            let mut bytes = [0u8; 32];
-            bytes.copy_from_slice(&fallback);
-            Aes256Gcm::new_from_slice(&bytes).expect("aes key")
-        })
+        use sha2::{Digest as _, Sha256};
+
+        let mut hasher = Sha256::new();
+        hasher.update(KEY_SALT.as_bytes());
+        hasher.update(host_identity().as_bytes());
+        let key = hasher.finalize();
+        debug_assert_eq!(key.len(), 32);
+        Aes256Gcm::new_from_slice(key.as_slice()).expect("aes-256 key is 32 bytes")
     })
 }
 
-fn encrypt_password(plain: &str) -> Result<String, String> {
-    let nonce_bytes = std::time::SystemTime::now()
+fn new_nonce() -> [u8; 12] {
+    let nanos = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
-        .map(|d| d.as_nanos().to_le_bytes())
-        .unwrap_or([0u8; 16]);
+        .map(|d| d.as_nanos())
+        .unwrap_or(0);
+    let mut nonce = [0u8; 12];
+    nonce.copy_from_slice(&nanos.to_le_bytes()[..12]);
+    nonce
+}
+
+fn encrypt_password(plain: &str) -> Result<String, String> {
+    let nonce_bytes = new_nonce();
     let nonce = Nonce::from_slice(&nonce_bytes);
     let sealed = cipher()
         .encrypt(nonce, plain.as_bytes())
@@ -119,10 +121,10 @@ fn decrypt_password(stored: &str) -> Result<String, String> {
     let raw = base64::engine::general_purpose::STANDARD
         .decode(stored.trim())
         .map_err(|_| "密码数据损坏".to_string())?;
-    if raw.len() < 13 {
+    if raw.len() <= 12 {
         return Err("密码数据损坏".into());
     }
-    let (nonce_bytes, body) = raw.split_at(16.min(raw.len()));
+    let (nonce_bytes, body) = raw.split_at(12);
     let nonce = Nonce::from_slice(nonce_bytes);
     let plain = cipher()
         .decrypt(nonce, body)
@@ -343,8 +345,7 @@ pub async fn refresh_from_account(app: AppHandle) -> Result<String, String> {
 }
 
 #[tauri::command]
-pub async fn xiqueer_refresh_now(app: AppHandle) -> Result<String, String> {
-    refresh_from_account(app).await
+pub async fn xiqueer_refresh_now(app: AppHandle) -> Result<String, String> {    refresh_from_account(app).await
 }
 
 pub async fn refresh_if_due(app: AppHandle) -> Result<Option<String>, String> {    let Some(file) = load_file(&app) else {
@@ -372,3 +373,44 @@ pub fn start_scheduler(app: AppHandle) {
 async fn sleep(duration: std::time::Duration) {
     let _ = tauri::async_runtime::spawn_blocking(move || std::thread::sleep(duration)).await;
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn password_round_trips_through_aes_gcm() {
+        let sealed = encrypt_password("pa55-word").expect("encrypt");
+        assert_ne!(sealed, "pa55-word");
+        assert_eq!(decrypt_password(&sealed).expect("decrypt"), "pa55-word");
+    }
+
+    #[test]
+    fn tampered_payload_is_rejected_without_panic() {
+        assert!(decrypt_password("not-base64!!").is_err());
+        assert!(decrypt_password("AAAA").is_err());
+        let mut sealed = encrypt_password("secret").expect("encrypt");
+        sealed.push_str("AAAA");
+        assert!(decrypt_password(&sealed).is_err());
+    }
+
+    #[test]
+    fn refresh_interval_uses_saved_days() {
+        let mut file = AccountFile {
+            school_code: "1".into(),
+            school_name: "学校".into(),
+            account: "u".into(),
+            password: String::new(),
+            user_name: String::new(),
+            term_code: String::new(),
+            term_name: String::new(),
+            auto_refresh_days: 3,
+            last_refresh: Some("2026-12-01T08:00:00".into()),
+        };
+        assert!(!is_due(&file, "2026-12-03"));
+        assert!(is_due(&file, "2026-12-04"));
+        file.last_refresh = None;
+        assert!(is_due(&file, "2026-12-01"));
+    }
+}
+
